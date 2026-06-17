@@ -1,0 +1,32 @@
+# === AI Trend Radar — 后端依赖 ===
+
+# Web 框架
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+
+# 异步 HTTP
+aiohttp>=3.9
+httpx>=0.26
+requests>=2.31
+
+# 数据存储
+# (内置 sqlite3)
+
+# 调度
+apscheduler>=3.10
+
+# 字幕 + 视频
+yt-dlp>=2024.1
+opencli>=1.8
+# ffmpeg 需要系统级安装: apt install ffmpeg / brew install ffmpeg
+
+# ASR (可选 — 不装也能跑,只是 ASR 接口不可用)
+faster-whisper>=1.0
+
+# 文件上传
+python-multipart>=0.0.9
+
+# 工具
+python-dateutil>=2.8
+pytz>=2023.3

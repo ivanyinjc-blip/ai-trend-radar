@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Trend Radar · 实时热点雷达</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-card: rgba(26, 33, 56, 0.6);
+  --border-card: rgba(255, 255, 255, 0.08);
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --accent-cyan: #00f5d4;
+  --accent-purple: #9b5de5;
+  --accent-pink: #f15bb5;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  margin: 0;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(0, 245, 212, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(155, 93, 229, 0.08) 0px, transparent 50%);
+  background-attachment: fixed;
+}
+.gradient-text {
+  background: linear-gradient(135deg, #00f5d4 0%, #9b5de5 50%, #f15bb5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.glass {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  transition: all 0.2s ease;
+}
+.glass:hover { border-color: rgba(0, 245, 212, 0.3); }
+.nav-item {
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.15s;
+  display: flex; align-items: center; gap: 0.5rem;
+}
+.nav-item:hover { background: rgba(255,255,255,0.05); }
+.nav-item.active {
+  background: linear-gradient(135deg, rgba(0,245,212,0.15), rgba(155,93,229,0.15));
+  color: var(--accent-cyan);
+  border: 1px solid rgba(0, 245, 212, 0.3);
+}
+.chip {
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  cursor: pointer;
+  border: 1px solid var(--border-card);
+  background: rgba(255,255,255,0.03);
+  transition: all 0.15s;
+}
+.chip:hover { border-color: rgba(0, 245, 212, 0.5); }
+.chip.active {
+  background: linear-gradient(135deg, rgba(0,245,212,0.2), rgba(155,93,229,0.2));
+  color: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+}
+.skeleton {
+  background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.btn {
+  padding: 0.4rem 0.85rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 1px solid transparent;
+  display: inline-flex; align-items: center; gap: 0.35rem;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #00f5d4 0%, #00d4b8 100%);
+  color: #0a0e1a;
+  font-weight: 600;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,245,212,0.3); }
+.btn-secondary { background: rgba(155, 93, 229, 0.2); color: #c4a3ff; border-color: rgba(155,93,229,0.4); }
+.btn-secondary:hover { background: rgba(155, 93, 229, 0.3); }
+.btn-ghost { background: transparent; color: #94a3b8; border-color: rgba(255,255,255,0.1); }
+.btn-ghost:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+.stat-card {
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+  opacity: 0.5;
+}
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+.modal {
+  background: #1a2138;
+  border: 1px solid rgba(0,245,212,0.3);
+  border-radius: 12px;
+  max-width: 800px; width: 100%;
+  max-height: 85vh;
+  display: flex; flex-direction: column;
+}
+.modal-header { padding: 1rem 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center; }
+.modal-body { padding: 1.25rem; overflow-y: auto; flex: 1; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+.pulse-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+.pulse-anim { animation: pulse 2s infinite; }
+</style>
+</head>
+<body>
+<div class="flex">
+  <aside class="w-60 border-r border-slate-800/50 p-4 min-h-screen flex flex-col bg-slate-900/30 backdrop-blur">
+    <div class="px-3 mb-6">
+      <div class="text-xl font-bold gradient-text">AI Trend Radar</div>
+      <div class="text-[10px] text-slate-500 mt-0.5">实时热点聚合 · v3.0</div>
+    </div>
+    <nav id="nav" class="flex flex-col gap-1 flex-1">
+      <div class="nav-item active" data-page="dashboard">📊 <span>总览</span></div>
+      <div class="nav-item" data-page="trending">🔥 <span>热榜</span></div>
+      <div class="nav-item" data-page="topics">🏷 <span>话题</span></div>
+      <div class="nav-item" data-page="releases">🚀 <span>发布</span></div>
+      <div class="nav-item" data-page="videos">📺 <span>视频/字幕</span></div>
+      <div class="nav-item" data-page="scheduler">⏰ <span>调度器</span></div>
+      <div class="nav-item" data-page="admin">⚙ <span>管理</span></div>
+    </nav>
+    <div id="status" class="text-xs text-slate-500 px-3 pt-4 border-t border-slate-800/50">
+      <div><span class="pulse-dot bg-amber-400 pulse-anim"></span> <span>连接中...</span></div>
+    </div>
+  </aside>
+  <main id="main" class="flex-1 p-6 lg:p-8 max-w-7xl mx-auto">
+    <div class="flex items-center justify-center h-96">
+      <div class="text-slate-500">加载中...</div>
+    </div>
+  </main>
+</div>
+<div id="modal-root"></div>
+
+<script>
+const API = "http://127.0.0.1:8000";
+const fmt = n => n >= 1e4 ? (n/1e4).toFixed(1)+"w" : n >= 1e3 ? (n/1e3).toFixed(1)+"k" : String(n||0);
+const ago = iso => { if(!iso) return ""; try { const t = new Date(iso.replace(" ","T")+(iso.endsWith("Z")?"":"Z")).getTime(); const m = Math.floor((Date.now()-t)/60000); return m<1?"刚刚":m<60?`${m}分钟前`:m<1440?`${Math.floor(m/60)}小时前`:`${Math.floor(m/1440)}天前`; } catch { return ""; } };
+
+async function api(path, params) {
+  const u = new URL(API + path, location.origin);
+  if (params) Object.entries(params).forEach(([k,v]) => v != null && v !== "" && u.searchParams.set(k, v));
+  const r = await fetch(u);
+  const j = await r.json();
+  if (j.code !== 0) throw new Error(j.message);
+  return j.data;
+}
+
+function skeleton(n=3) {
+  return Array(n).fill(0).map(() => `<div class="skeleton h-20 mb-2"></div>`).join("");
+}
+
+function showError(msg) {
+  return `<div class="glass rounded-xl p-8 text-center"><div class="text-red-400 mb-2">⚠ 加载失败</div><div class="text-slate-500 text-sm">${msg}</div></div>`;
+}
+
+function openModal(title, body, footer='') {
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-bg" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="font-semibold text-lg">${title}</div>
+          <button class="btn btn-ghost" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">${body}</div>
+        ${footer ? `<div class="px-5 py-3 border-t border-slate-700/50 flex gap-2 justify-end">${footer}</div>` : ''}
+      </div>
+    </div>`;
+}
+function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+
+const pages = {
+  dashboard: async () => {
+    try {
+      const d = await api("/api/v1/dashboard/stats");
+      const max = Math.max(...d.platform_distribution.map(x=>x.cnt), 1);
+      const cards = [
+        {label:"总帖子", val:d.total_posts, color:"#00f5d4"},
+        {label:"活跃平台", val:d.platform_count, color:"#9b5de5"},
+        {label:"话题", val:d.total_topics, color:"#f15bb5"},
+        {label:"新品发布", val:d.total_releases, color:"#fee440"},
+      ];
+      return `
+        <h1 class="text-3xl font-bold gradient-text mb-2">总览</h1>
+        <div class="text-sm text-slate-500 mb-6">实时热点聚合 · ${d.platform_count} 平台 · ${d.total_posts} 条数据</div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          ${cards.map(c => `
+            <div class="glass stat-card rounded-xl p-5">
+              <div class="text-xs text-slate-400 mb-1">${c.label}</div>
+              <div class="text-3xl font-bold" style="color:${c.color}">${fmt(c.val)}</div>
+            </div>`).join("")}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="glass rounded-xl p-5">
+            <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">📊 平台分布</h2>
+            ${d.platform_distribution.map(p => `
+              <div class="flex items-center gap-3 mb-3">
+                <div class="text-lg w-8 text-center">${p.icon}</div>
+                <div class="flex-1">
+                  <div class="flex justify-between text-sm mb-1">
+                    <span style="color:${p.color}">${p.name}</span>
+                    <span class="text-slate-400">${p.cnt} 帖</span>
+                  </div>
+                  <div class="h-1.5 bg-slate-800 rounded overflow-hidden">
+                    <div class="h-full rounded transition-all" style="width:${(p.cnt/max*100)}%;background:${p.color}"></div>
+                  </div>
+                </div>
+              </div>`).join("")}
+          </div>
+          <div class="glass rounded-xl p-5">
+            <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">📈 近期趋势</h2>
+            <div class="space-y-3 text-sm">
+              <div class="flex justify-between"><span class="text-slate-400">新增帖子</span><span class="text-cyan-400 font-bold">${d.trends.posts}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">新增话题</span><span class="text-purple-400 font-bold">${d.trends.topics}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">今日新品</span><span class="text-pink-400 font-bold">${d.trends.releases_today}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">平均互动</span><span class="text-yellow-400 font-bold">${d.avg_engagement}</span></div>
+            </div>
+          </div>
+        </div>`;
+    } catch (e) { return showError(e.message); }
+  },
+
+  trending: async () => {
+    const range = window.__trending_range || "7d";
+    const plat = window.__trending_platform || "all";
+    const ranges = [{k:"24h",l:"24h"},{k:"7d",l:"7天"},{k:"30d",l:"30天"},{k:"all",l:"全部"}];
+    try {
+      const [items, dist] = await Promise.all([
+        api("/api/v1/trending", {limit: 30, range, platform: plat}),
+        api("/api/v1/dashboard/stats"),
+      ]);
+      const allPlat = [{slug:"all",name:"全部",icon:"🌐",color:"#94a3b8"}].concat(
+        dist.platform_distribution.map(p => ({slug:p.slug||"", name:p.name, icon:p.icon, color:p.color}))
+      );
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <h1 class="text-3xl font-bold gradient-text">热榜 TOP ${items.length}</h1>
+          <div class="flex gap-1 glass rounded-lg p-1">
+            ${ranges.map(t=>`<button data-range="${t.k}" class="range-btn px-3 py-1 rounded text-sm ${t.k===range?'bg-cyan-500/20 text-cyan-400':'text-slate-400 hover:text-slate-200'}">${t.l}</button>`).join("")}
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 mb-6">
+          ${allPlat.map(p => `<button data-plat="${p.slug}" class="chip ${p.slug===plat?'active':''}">${p.icon} ${p.name}</button>`).join("")}
+        </div>
+        ${items.length===0?'<div class="glass rounded-lg p-8 text-center text-slate-500">该时间窗/平台暂无数据</div>':''}
+        <div class="space-y-2">
+          ${items.map(it => `
+            <div class="glass rounded-xl p-4 flex items-start gap-3 hover:bg-slate-800/30">
+              <div class="text-2xl font-bold w-10 text-center ${it.rank<=3?'text-yellow-400':it.rank<=10?'text-cyan-400':'text-slate-600'}">${it.rank}</div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded text-xs" style="background:${it.platform.color}20;color:${it.platform.color}">${it.platform.icon} ${it.platform.name}</span>
+                  ${it.is_new?'<span class="text-[10px] bg-emerald-500/20 text-emerald-400 px-1.5 rounded font-bold">NEW</span>':''}
+                </div>
+                <a href="${it.url}" target="_blank" class="block">
+                  <div class="font-medium line-clamp-2 hover:text-cyan-400 transition-colors">${it.title}</div>
+                </a>
+                <div class="text-xs text-slate-500 mt-1.5 flex items-center gap-3 flex-wrap">
+                  ${it.author ? `<span>👤 ${it.author}</span>` : ''}
+                  ${it.published_at ? `<span>🕐 ${ago(it.published_at)}</span>` : ''}
+                </div>
+                ${it.summary?`<div class="text-xs text-slate-400 mt-2 line-clamp-2 leading-relaxed">${it.summary}</div>`:''}
+              </div>
+              <div class="text-right flex-shrink-0">
+                <div class="text-cyan-400 font-bold text-lg">${fmt(it.heat_score)}</div>
+                <div class="text-xs text-slate-500 mt-1">
+                  ${it.like_count ? `🔥 ${fmt(it.like_count)}` : ''}
+                  ${it.comment_count ? `<br>💬 ${fmt(it.comment_count)}` : ''}
+                </div>
+              </div>
+            </div>`).join("")}
+        </div>`;
+    } catch (e) { return showError(e.message); }
+  },
+
+  topics: async () => {
+    try {
+      const items = await api("/api/v1/topics/hot", {limit: 30});
+      return `
+        <h1 class="text-3xl font-bold gradient-text mb-2">热门话题</h1>
+        <div class="text-sm text-slate-500 mb-6">${items.length} 个活跃话题</div>
+        <div class="flex flex-wrap gap-2 mb-6">
+          ${items.slice(0,15).map(t => `<div class="chip">#${t.slug} <span class="text-slate-500 ml-1">${fmt(t.post_count)}</span></div>`).join("")}
+        </div>
+        <div class="glass rounded-xl p-5 space-y-2">
+          ${items.map((t,i) => `
+            <div class="flex items-center gap-4 p-2 rounded hover:bg-slate-800/30">
+              <div class="w-8 text-center font-bold ${i<3?'text-yellow-400':'text-slate-500'}">${i+1}</div>
+              <div class="flex-1">
+                <div class="font-medium">${t.name}</div>
+                <div class="text-xs text-slate-500">${t.post_count} 帖 · ${t.heat_score>0?fmt(t.heat_score)+' 热度':''}</div>
+              </div>
+            </div>`).join("")}
+        </div>`;
+    } catch (e) { return showError(e.message); }
+  },
+
+  releases: async () => {
+    try {
+      const items = await api("/api/v1/releases", {limit: 20});
+      return `
+        <h1 class="text-3xl font-bold gradient-text mb-2">新品发布</h1>
+        <div class="text-sm text-slate-500 mb-6">${items.length} 个产品/版本</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${items.map(r => `
+            <a href="${r.url||'#'}" target="_blank" class="glass rounded-xl p-5 hover:border-cyan-400/30 block">
+              <div class="flex items-start justify-between gap-3">
+                <div class="font-semibold text-base">${r.name}</div>
+                ${r.version?`<span class="text-xs px-2 py-0.5 bg-purple-500/20 text-purple-300 rounded">${r.version}</span>`:''}
+              </div>
+              <div class="text-xs text-slate-500 mt-1">${r.source||'AI Radar'}</div>
+              ${r.description?`<p class="text-sm text-slate-400 mt-2 line-clamp-3">${r.description}</p>`:''}
+            </a>`).join("")}
+        </div>`;
+    } catch (e) { return showError(e.message); }
+  },
+
+  videos: async () => {
+    try {
+      const items = await api("/api/v1/trending", {limit: 30, range: "7d", platform: "bilibili"});
+      return `
+        <h1 class="text-3xl font-bold gradient-text mb-2">📺 视频 & 字幕</h1>
+        <div class="text-sm text-slate-500 mb-6">B 站热门视频 · 提取字幕 · AI 摘要 · 全文搜索 · Whisper ASR</div>
+
+        <!-- 字幕全文搜索 -->
+        <div class="glass rounded-xl p-5 mb-4">
+          <div class="text-sm text-slate-400 mb-2">🔍 字幕全文搜索 (已提取的字幕库)</div>
+          <div class="flex gap-2">
+            <input id="subtitle-search-input" type="text" placeholder="搜关键词,例如:粉笔、Claude、Transformer"
+              class="flex-1 bg-slate-800/50 border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500"
+              onkeydown="if(event.key==='Enter') searchSubtitles()">
+            <button class="btn btn-secondary" onclick="searchSubtitles()">🔍 搜索</button>
+          </div>
+          <div id="subtitle-search-results" class="mt-3 space-y-2"></div>
+        </div>
+
+        <!-- 手动 URL 提取区 -->
+        <div class="glass rounded-xl p-5 mb-4">
+          <div class="text-sm text-slate-400 mb-2">🔗 输入任意视频链接 (B站 / YouTube / 抖音 / 视频号)</div>
+          <div class="flex gap-2">
+            <input id="video-url-input" type="text" placeholder="https://www.bilibili.com/video/BVxxxxx"
+              class="flex-1 bg-slate-800/50 border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500"
+              value="">
+            <button class="btn btn-primary" onclick="fetchSubtitleByUrl()">📝 提取字幕</button>
+          </div>
+          <div class="text-xs text-slate-500 mt-2">B站/YouTube 走官方字幕,抖音/视频号/无字幕视频 → 上传文件走 ASR</div>
+        </div>
+
+        <!-- 上传音视频走 ASR -->
+        <div class="glass rounded-xl p-5 mb-6">
+          <div class="text-sm text-slate-400 mb-2">🎙️ 上传音视频 (Whisper ASR) — 给没有字幕的视频自动转写</div>
+          <div class="flex gap-2 items-center">
+            <input type="file" id="asr-file" accept="video/*,audio/*" class="flex-1 text-sm text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-cyan-600 file:text-white file:cursor-pointer">
+            <input type="text" id="asr-title" placeholder="标题(可选)" class="bg-slate-800/50 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 w-48 focus:outline-none focus:border-cyan-500">
+            <button class="btn btn-primary" onclick="uploadForASR()">🎙️ 转字幕</button>
+          </div>
+          <div class="text-xs text-slate-500 mt-2">支持 mp4/mp3/wav/m4a 等,首次转写需下载 Whisper 模型 (~150MB) 约 30s</div>
+        </div>
+
+        ${items.length===0?'<div class="glass rounded-lg p-8 text-center text-slate-500">暂无视频</div>':''}
+        <div class="space-y-3">
+          ${items.filter(it => it.platform.slug === 'bilibili').map(it => `
+            <div class="glass rounded-xl p-4 flex items-start gap-3">
+              <div class="text-cyan-400 font-bold w-10 text-center">#${it.rank}</div>
+              <div class="flex-1 min-w-0">
+                <a href="${it.url}" target="_blank" class="block">
+                  <div class="font-medium line-clamp-2 hover:text-cyan-400">${it.title}</div>
+                </a>
+                <div class="text-xs text-slate-500 mt-1">👤 ${it.author} · ▶ ${fmt(it.like_count)} 播放</div>
+                ${(() => {
+                  const m = (it.url||'').match(/BV([A-Za-z0-9]+)/);
+                  return m ? `<div class="mt-2 flex gap-2">
+                    <button class="btn btn-secondary" onclick="fetchSubtitle('BV${m[1]}', '${it.title.replace(/'/g,"")}')">📝 提取字幕</button>
+                    <a href="${it.url}" target="_blank" class="btn btn-ghost">↗ 打开</a>
+                  </div>` : '';
+                })()}
+              </div>
+            </div>`).join("")}
+        </div>`;
+    } catch (e) { return showError(e.message); }
+  },
+
+  scheduler: async () => {
+    try {
+      const s = await api("/admin/scheduler/status");
+      return `
+        <h1 class="text-3xl font-bold gradient-text mb-2">⏰ 调度器</h1>
+        <div class="text-sm text-slate-500 mb-6">自动化采集任务</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div class="glass stat-card rounded-xl p-5">
+            <div class="text-xs text-slate-400 mb-1">运行状态</div>
+            <div class="text-2xl font-bold ${s.running?'text-emerald-400':'text-amber-400'}">${s.running?'运行中':'已停止'}</div>
+          </div>
+          <div class="glass stat-card rounded-xl p-5">
+            <div class="text-xs text-slate-400 mb-1">任务数</div>
+            <div class="text-2xl font-bold text-cyan-400">${s.jobs_count}</div>
+          </div>
+          <div class="glass stat-card rounded-xl p-5">
+            <div class="text-xs text-slate-400 mb-1">下次执行</div>
+            <div class="text-base font-bold text-purple-400">${s.next_run||'—'}</div>
+          </div>
+        </div>
+        <div class="flex gap-2 mb-6">
+          <button class="btn btn-primary" onclick="schedulerAction('start')">▶ 启动</button>
+          <button class="btn btn-secondary" onclick="schedulerAction('stop')">⏸ 停止</button>
+          <button class="btn btn-ghost" onclick="schedulerAction('trigger')">⚡ 立即跑一次</button>
+        </div>
+        <div class="glass rounded-xl p-5">
+          <h2 class="text-lg font-semibold mb-4">📋 任务列表</h2>
+          <div class="space-y-2">
+            ${(s.jobs||[]).map(j => `
+              <div class="flex items-center justify-between p-3 rounded bg-slate-800/30">
+                <div>
+                  <div class="font-medium">${j.name}</div>
+                  <div class="text-xs text-slate-500">${j.trigger}</div>
+                </div>
+                <div class="text-xs text-slate-400">下次: ${j.next_run||'—'}</div>
+              </div>`).join("")}
+          </div>
+        </div>
+        <div class="glass rounded-xl p-5 mt-4">
+          <h2 class="text-lg font-semibold mb-4">📊 最近执行记录</h2>
+          <div class="space-y-1 text-sm">
+            ${(s.history||[]).slice(0,10).map(h => `
+              <div class="flex justify-between text-slate-400 p-2">
+                <span>${h.time}</span>
+                <span class="${h.ok?'text-emerald-400':'text-red-400'}">${h.ok?'✓':'✗'} ${h.summary}</span>
+              </div>`).join("") || '<div class="text-slate-500">暂无记录</div>'}
+          </div>
+        </div>`;
+    } catch (e) { return showError(e.message); }
+  },
+
+  admin: async () => {
+    try {
+      const h = await api("/admin/health");
+      return `
+        <h1 class="text-3xl font-bold gradient-text mb-2">⚙ 管理</h1>
+        <div class="text-sm text-slate-500 mb-6">${h.checks.collectors.length} 个采集器</div>
+        <div class="flex gap-2 mb-6">
+          <button class="btn btn-primary" onclick="runAllCollectors()">🔄 跑全部采集器</button>
+          <button class="btn btn-secondary" onclick="runEnrich()">🧠 跑 20 条摘要</button>
+          <button class="btn btn-ghost" onclick="runOpenCLIDoctor()">🩺 OpenCLI 诊断</button>
+        </div>
+        <div class="glass rounded-xl p-5">
+          <h2 class="text-lg font-semibold mb-4">📡 采集器状态</h2>
+          <div class="space-y-2">
+            ${h.checks.collectors.map(c => `
+              <div class="flex items-center gap-3 p-3 rounded bg-slate-800/30">
+                <div class="text-2xl w-10 text-center">${c.name?.slice(0,2)||'·'}</div>
+                <div class="flex-1">
+                  <div class="font-medium">${c.name}</div>
+                  <div class="text-xs text-slate-500">${c.slug} · ${c.enabled?'启用':'禁用'}</div>
+                </div>
+                <div class="text-right text-xs">
+                  ${c.last_run_at ? `<div class="text-slate-400">${ago(c.last_run_at)}</div><div class="text-slate-500">${c.last_post_count||0} 条</div>` : '<div class="text-slate-600">未运行</div>'}
+                  ${c.last_error ? `<div class="text-red-400 text-[10px] mt-1">✗ ${c.last_error}</div>` : ''}
+                </div>
+                <button class="btn btn-ghost" onclick="runOne('${c.slug}')">采集</button>
+              </div>`).join("")}
+          </div>
+        </div>`;
+    } catch (e) { return showError(e.message); }
+  }
+};
+
+// 工具函数
+async function runOne(slug) {
+  const r = await fetch(`${API}/admin/collect/${slug}`, {method:'POST'}).then(r=>r.json());
+  alert(r.code===0 ? `✓ ${slug}: ${r.data.fetched} 条` : `✗ ${r.data.error}`);
+  render('admin');
+}
+async function runAllCollectors() {
+  const slugs = ['github','hackernews','devto','aibase','baidus','weibo','zhihu','bilibili','jike','twitter','producthunt','xiaohongshu'];
+  for (const s of slugs) {
+    try {
+      const r = await fetch(`${API}/admin/collect/${s}`, {method:'POST'}).then(r=>r.json());
+      console.log(s, r.data.fetched);
+    } catch (e) { console.warn(s, e.message); }
+  }
+  alert('全部跑完,刷新页面查看');
+  render('admin');
+}
+async function runEnrich() {
+  const r = await fetch(`${API}/admin/enrich?limit=20`, {method:'POST'}).then(r=>r.json());
+  alert(`✓ 处理 ${r.data.processed} 条`);
+}
+async function runOpenCLIDoctor() {
+  try {
+    const r = await fetch(`${API}/admin/opencli/doctor`).then(r=>r.json());
+    const d = r.data;
+    openModal('🩺 OpenCLI 诊断', `
+      <div class="space-y-2 text-sm">
+        <div>Daemon: <span class="${d.daemon?'text-emerald-400':'text-red-400'}">${d.daemon?'运行中':'停止'}</span></div>
+        <div>Extension: <span class="${d.extension?'text-emerald-400':'text-red-400'}">${d.extension?'已连接':'未连接'}</span></div>
+        ${d.profiles?`<div>Profiles: ${d.profiles.length}</div>`:''}
+        <pre class="bg-slate-900/50 p-3 rounded text-xs mt-3 overflow-auto">${JSON.stringify(d, null, 2)}</pre>
+      </div>
+    `);
+  } catch (e) { alert('诊断失败: ' + e.message); }
+}
+async function schedulerAction(act) {
+  const r = await fetch(`${API}/admin/scheduler/${act}`, {method:'POST'}).then(r=>r.json());
+  alert(r.message||(r.code===0?'✓':'✗'));
+  render('scheduler');
+}
+async function fetchSubtitle(bvid, title) {
+  openModal(`📝 字幕提取 - ${(title||bvid).slice(0,30)}`, '<div class="text-slate-500 text-center py-8">正在提取字幕,请稍候...</div>');
+  try {
+    const r = await api(`/api/v1/video/${bvid}/subtitle`);
+    if (r.error || !r.subtitles || r.subtitles.length === 0) {
+      openModal(`📝 字幕提取失败`, `<div class="text-red-400">${r.error || '该视频无字幕'}</div><div class="text-slate-500 text-sm mt-2">可能该视频无字幕,或需要登录态</div>`);
+      return;
+    }
+    showSubtitleModal(title||bvid, bvid, r);
+  } catch (e) {
+    openModal('📝 字幕提取失败', `<div class="text-red-400">${e.message}</div>`);
+  }
+}
+
+async function fetchSubtitleByUrl() {
+  const url = (document.getElementById('video-url-input')?.value || '').trim();
+  if (!url) { alert('请输入视频链接'); return; }
+  openModal(`📝 字幕提取 - ${url.slice(0,50)}`, '<div class="text-slate-500 text-center py-8">正在提取字幕,请稍候...<br><span class="text-xs">首次提取可能需要 30-60 秒</span></div>');
+  try {
+    const r = await api(`/api/v1/subtitle/extract?url=${encodeURIComponent(url)}&format=md`);
+    if (!r.ok || r.error) {
+      openModal(`📝 字幕提取失败`, `<div class="text-red-400">${r.error || '未知错误'}</div><div class="text-slate-500 text-sm mt-2">可能平台暂不支持,或链接无效,或需要登录态</div>`);
+      return;
+    }
+    const bvid = r.bvid || url;
+    showSubtitleModal(bvid, bvid, r);
+  } catch (e) {
+    openModal('📝 字幕提取失败', `<div class="text-red-400">${e.message}</div>`);
+  }
+}
+
+function showSubtitleModal(title, bvid, r) {
+  const subs = r.subtitles || r.items || [];
+  const md = r.markdown || '';
+  const meta = r.meta || {};
+  // 转义防 XSS
+  const escMd = md.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  openModal(`📝 ${title.slice(0,40)} - ${subs.length} 条字幕`,
+    `<div class="space-y-3">
+      <!-- 顶部元信息 -->
+      <div class="glass rounded-lg p-3 text-xs text-slate-400">
+        <div>📺 <b>${meta.platform||'B站'}</b> · 👤 ${meta.author||'未知'} · ⏱ ${meta.duration ? fmtDuration(meta.duration) : '未知'} · 📄 ${subs.length} 条字幕</div>
+      </div>
+      <!-- Tab 切换 -->
+      <div class="flex gap-2 text-sm border-b border-slate-700">
+        <button class="tab-btn active px-3 py-1.5 text-cyan-400 border-b-2 border-cyan-400" onclick="switchSubTab(event, 'md')">📝 Markdown 预览</button>
+        <button class="tab-btn px-3 py-1.5 text-slate-400 hover:text-cyan-400" onclick="switchSubTab(event, 'srt')">⏱ 时间轴</button>
+        <button class="tab-btn px-3 py-1.5 text-slate-400 hover:text-cyan-400" onclick="switchSubTab(event, 'raw')">📄 原文</button>
+      </div>
+      <!-- MD -->
+      <div id="subtab-md" class="tab-pane">
+        <pre class="bg-slate-900/50 rounded-lg p-4 max-h-96 overflow-y-auto text-xs text-slate-200 whitespace-pre-wrap font-mono leading-relaxed">${escMd}</pre>
+      </div>
+      <!-- SRT 风格时间轴 -->
+      <div id="subtab-srt" class="tab-pane hidden">
+        <div class="space-y-1 max-h-96 overflow-y-auto text-sm">
+          ${subs.map(s => `<div class="flex gap-3 p-2 rounded hover:bg-slate-800/50"><span class="text-cyan-400 text-xs w-24 flex-shrink-0">${(s.from||'').toString().replace('s','')}s → ${(s.to||'').toString().replace('s','')}s</span><span>${s.content||''}</span></div>`).join("")}
+        </div>
+      </div>
+      <!-- 原始 JSON -->
+      <div id="subtab-raw" class="tab-pane hidden">
+        <pre class="bg-slate-900/50 rounded-lg p-4 max-h-96 overflow-y-auto text-xs text-slate-300 whitespace-pre-wrap">${JSON.stringify(subs.slice(0,30), null, 2)}${subs.length>30?'\n... (共 '+subs.length+' 条)':''}</pre>
+      </div>
+    </div>`,
+    `<button class="btn btn-primary" onclick="downloadSubtitle('${encodeURIComponent((r.meta && r.meta.url) || ('https://www.bilibili.com/video/'+bvid))}', 'md')">⬇ 下载 .md</button>
+     <button class="btn btn-secondary" onclick="downloadSubtitle('${encodeURIComponent((r.meta && r.meta.url) || ('https://www.bilibili.com/video/'+bvid))}', 'srt')">⬇ 下载 .srt</button>
+     <button class="btn btn-secondary" onclick="downloadSubtitle('${encodeURIComponent((r.meta && r.meta.url) || ('https://www.bilibili.com/video/'+bvid))}', 'txt')">⬇ 下载 .txt</button>
+     <button class="btn btn-secondary" onclick="aiSummarize('${encodeURIComponent((r.meta && r.meta.url) || ('https://www.bilibili.com/video/'+bvid))}', ${JSON.stringify(meta.title || '')}, ${JSON.stringify(r.raw_srt || '')})">🤖 AI 摘要</button>
+     <button class="btn btn-ghost" onclick="copyToClipboard(${JSON.stringify(md)}, '已复制 Markdown')">📋 复制 MD</button>
+     <button class="btn btn-ghost" onclick="closeModal()">关闭</button>`
+  );
+}
+
+function switchSubTab(evt, name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+  document.getElementById('subtab-'+name).classList.remove('hidden');
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.remove('text-cyan-400','border-b-2','border-cyan-400','active');
+    b.classList.add('text-slate-400');
+  });
+  evt.currentTarget.classList.add('text-cyan-400','border-b-2','border-cyan-400','active');
+  evt.currentTarget.classList.remove('text-slate-400');
+}
+
+function fmtDuration(sec) {
+  sec = parseFloat(sec) || 0;
+  const h = Math.floor(sec/3600), m = Math.floor(sec/60)%60, s = Math.floor(sec%60);
+  return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+async function copyToClipboard(text, msg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(msg || '已复制');
+  } catch (e) {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast(msg || '已复制');
+  }
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 bg-cyan-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 text-sm';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2000);
+}
+
+function downloadSubtitle(encodedUrl, format) {
+  // 直接访问后端,后端会返回带 Content-Disposition 的文件
+  const url = `/api/v1/subtitle/download?url=${encodedUrl}&format=${format}`;
+  window.location.href = url;
+}
+
+async function searchSubtitles() {
+  const q = (document.getElementById('subtitle-search-input')?.value || '').trim();
+  const box = document.getElementById('subtitle-search-results');
+  if (!q) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="text-slate-500 text-sm">搜索中...</div>';
+  try {
+    const r = await api(`/api/v1/subtitle/search?q=${encodeURIComponent(q)}&limit=20`);
+    if (!r || r.length === 0) {
+      box.innerHTML = '<div class="text-slate-500 text-sm">没有匹配的字幕</div>';
+      return;
+    }
+    box.innerHTML = r.map(x => `
+      <div class="bg-slate-800/40 rounded-lg p-3 hover:bg-slate-700/40 cursor-pointer" onclick="fetchSubtitleByUrlDirect('${(x.url||'').replace(/'/g,'')}')">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">${x.platform||'未知'}</span>
+          <span class="text-sm font-medium flex-1 line-clamp-1">${x.title||'(无标题)'}</span>
+          <span class="text-xs text-slate-500">${x.duration?fmtDuration(x.duration):''}</span>
+        </div>
+        <div class="text-xs text-slate-400 line-clamp-2">${x.snippet||''}</div>
+        <div class="text-xs text-slate-600 mt-1">👤 ${x.author||'?'} · 📅 ${x.fetched_at||''}</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="text-red-400 text-sm">搜索失败: ${e.message}</div>`;
+  }
+}
+
+async function fetchSubtitleByUrlDirect(url) {
+  document.getElementById('video-url-input').value = url;
+  await fetchSubtitleByUrl();
+}
+
+async function uploadForASR() {
+  const file = document.getElementById('asr-file')?.files?.[0];
+  const title = document.getElementById('asr-title')?.value || '';
+  if (!file) { showToast('请选择文件'); return; }
+  if (file.size > 500 * 1024 * 1024) { showToast('文件大于 500MB,请先压缩'); return; }
+  openModal(`🎙️ ASR 转字幕 - ${file.name}`,
+    '<div class="text-slate-500 text-center py-8">正在上传 + Whisper 转写...<br><span class="text-xs">首次会下载 ~150MB 模型,约 30-60s</span></div>');
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('lang', 'zh');
+    fd.append('title', title || file.name);
+    const r = await fetch('/api/v1/subtitle/asr', { method: 'POST', body: fd });
+    const data = (await r.json()).data || {};
+    if (!data.ok) {
+      openModal('🎙️ ASR 失败', `<div class="text-red-400">${data.error || '未知错误'}</div><div class="text-slate-500 text-xs mt-2">可能 faster-whisper 未安装,或文件格式不支持</div>`);
+      return;
+    }
+    showSubtitleModal(title || file.name, 'ASR', data);
+  } catch (e) {
+    openModal('🎙️ ASR 失败', `<div class="text-red-400">${e.message}</div>`);
+  }
+}
+
+async function aiSummarize(encodedUrl, title, srt) {
+  openModal('🤖 AI 摘要生成中...', '<div class="text-slate-500 text-center py-8">调用 Claude 分析字幕,生成 100-200 字摘要 + 关键要点 + 标签<br><span class="text-xs">约 3-10 秒</span></div>');
+  try {
+    const url = encodedUrl ? decodeURIComponent(encodedUrl) : '';
+    const body = new URLSearchParams();
+    if (url) body.append('url', url);
+    if (srt) body.append('srt', srt);
+    if (title) body.append('title', title);
+    const r = await fetch('/api/v1/subtitle/summarize', { method: 'POST', body });
+    const data = (await r.json()).data || {};
+    if (!data.ok) {
+      openModal('🤖 摘要失败', `<div class="text-red-400">${data.error || '未知错误'}</div>`);
+      return;
+    }
+    const sum = data.summary || '';
+    const kp = data.key_points || [];
+    const tags = data.tags || [];
+    const tagHtml = tags.map(t => `<span class="text-xs px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">${t}</span>`).join(' ');
+    const kpHtml = kp.map((p,i) => `<li>${p}</li>`).join('');
+    openModal('🤖 AI 摘要' + (data._mock ? ' (Mock)' : ''),
+      `<div class="space-y-4">
+        <div class="text-sm leading-relaxed">${sum}</div>
+        ${kp.length ? `<div><div class="text-xs text-slate-400 mb-1">核心要点:</div><ul class="text-sm list-disc list-inside space-y-1 text-slate-200">${kpHtml}</ul></div>` : ''}
+        ${tags.length ? `<div><div class="text-xs text-slate-400 mb-1">标签:</div><div class="flex flex-wrap gap-1">${tagHtml}</div></div>` : ''}
+        ${data._mock ? '<div class="text-xs text-amber-400">⚠️ 未配置 LLM API key,显示 Mock 摘要</div>' : ''}
+      </div>`,
+      `<button class="btn btn-ghost" onclick="copyToClipboard(${JSON.stringify(sum)}, '已复制摘要')">📋 复制摘要</button>
+       <button class="btn btn-ghost" onclick="closeModal()">关闭</button>`
+    );
+  } catch (e) {
+    openModal('🤖 摘要失败', `<div class="text-red-400">${e.message}</div>`);
+  }
+}
+
+// 路由
+async function render(page) {
+  const main = document.getElementById('main');
+  main.innerHTML = `<div class="space-y-2">${skeleton(4)}</div>`;
+  document.querySelectorAll('#nav .nav-item').forEach(x => x.classList.toggle('active', x.dataset.page===page));
+  try {
+    const html = await pages[page]();
+    main.innerHTML = html;
+  } catch (e) {
+    main.innerHTML = showError(e.message);
+  }
+}
+
+document.querySelectorAll('#nav .nav-item').forEach(el => {
+  el.onclick = () => render(el.dataset.page);
+});
+document.addEventListener('click', e => {
+  const r = e.target.closest('.range-btn');
+  if (r) { window.__trending_range = r.dataset.range; render('trending'); return; }
+  const p = e.target.closest('[data-plat]');
+  if (p) { window.__trending_platform = p.dataset.plat; render('trending'); return; }
+});
+
+async function tickStatus() {
+  try {
+    const d = await api("/api/v1/dashboard/stats");
+    const el = document.getElementById('status');
+    const online = d.platform_count > 0;
+    el.innerHTML = `<div class="mb-1"><span class="pulse-dot ${online?'bg-emerald-400':'bg-red-400'} pulse-anim"></span> <span class="text-slate-300">${online?'已连接':'离线'}</span></div>
+      <div class="text-[10px] text-slate-600">${d.total_posts} 帖 · ${d.platform_count} 平台</div>`;
+  } catch {
+    document.getElementById('status').innerHTML = `<div><span class="pulse-dot bg-red-400"></span> <span>连接失败</span></div>`;
+  }
+}
+tickStatus(); setInterval(tickStatus, 15000);
+render('dashboard');
+</script>
+</body>
+</html>
