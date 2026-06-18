@@ -1,0 +1,61 @@
+name: CI
+
+# 平时 push / PR 触发
+on:
+  push:
+    branches: [master, main, develop]
+    tags: ['v*.*.*']   # tag 也跑一次,作为 release 前置检查
+  pull_request:
+    branches: [master, main, develop]
+
+jobs:
+  test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest flake8
+
+      - name: Syntax check
+        working-directory: backend
+        run: |
+          echo "🔍 Python 语法检查..."
+          python -m compileall -q . || exit 1
+          echo "✅ 语法 OK"
+
+      - name: Lint (flake8)
+        working-directory: backend
+        continue-on-error: true
+        run: |
+          echo "🔍 flake8 风格检查 (warning 级,不阻塞)..."
+          flake8 . --max-line-length=120 --ignore=E501,W503,E402,F401 \
+            --exclude=__pycache__,*/opencli/*,*/llm/* || true
+
+      - name: Run sanity test
+        working-directory: tests
+        run: |
+          echo "🧪 跑 sanity 测试..."
+          python test_sanity.py
+
+      - name: Validate workflow files
+        run: |
+          echo "🔍 检查 workflow YAML 格式..."
+          find .github -name "*.yml" -exec python -c "import yaml; yaml.safe_load(open('{}'))" \;

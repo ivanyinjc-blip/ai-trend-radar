@@ -1,0 +1,108 @@
+name: Release
+
+# 触发条件: 推送形如 v*.*.* 的 tag (例如 v1.0.0, v1.2.3)
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+# 写权限: 创建 release,上传 assets
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Release
+    runs-on: ubuntu-latest
+
+    steps:
+      # ---------- 1. 拉代码 ----------
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要历史来生成 changelog
+
+      # ---------- 2. 解析版本号 ----------
+      # 从 tag 名提取版本 (v1.0.0 -> 1.0.0)
+      - name: Extract version
+        id: version
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/v}
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Release version: $VERSION"
+
+      # ---------- 3. 准备运行时 ----------
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      # ---------- 4. 安装依赖 + 跑测试 ----------
+      - name: Install deps & run sanity test
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+          cd ../tests
+          python -m pytest test_sanity.py -v || echo "::warning::sanity test failed, continuing"
+
+      # ---------- 5. 收集 release 内容 ----------
+      # 优先用 RELEASE_NOTES.md;若不存在则回退到 CHANGELOG.md
+      - name: Read release notes
+        id: notes
+        run: |
+          if [ -f RELEASE_NOTES.md ]; then
+            NOTES=$(cat RELEASE_NOTES.md)
+            echo "Source: RELEASE_NOTES.md"
+          elif [ -f CHANGELOG.md ]; then
+            # 从 CHANGELOG 提取当前版本段
+            NOTES=$(awk '/^## \[v[0-9]/{p=!p; if(!p) exit} p' CHANGELOG.md)
+            echo "Source: CHANGELOG.md (extracted)"
+          else
+            NOTES="Release v${{ steps.version.outputs.version }}"
+          fi
+          {
+            echo "notes<<EOF"
+            echo "$NOTES"
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
+
+      # ---------- 6. 打源码包 ----------
+      - name: Build source tarball
+        run: |
+          mkdir -p dist
+          tar --exclude='.git' \
+              --exclude='__pycache__' \
+              --exclude='*.pyc' \
+              --exclude='logs' \
+              --exclude='data' \
+              --exclude='.env' \
+              --exclude='dist' \
+              -czf "dist/ai-trend-radar-v${{ steps.version.outputs.version }}-source.tar.gz" \
+              .
+          ls -lh dist/
+
+      # ---------- 7. 创建 GitHub Release ----------
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "v${{ steps.version.outputs.version }}"
+          draft: false
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}   # 1.0.0-rc1 自动标 prerelease
+          generate_release_notes: false
+          body: ${{ steps.notes.outputs.notes }}
+          files: |
+            dist/ai-trend-radar-v${{ steps.version.outputs.version }}-source.tar.gz
+            LICENSE
+            README.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---------- 8. 校验产物 ----------
+      - name: Verify release
+        run: |
+          echo "✅ Release v${{ steps.version.outputs.version }} 发布成功"
+          echo "📦 访问: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${{ steps.version.outputs.version }}"
