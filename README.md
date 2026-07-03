@@ -29,6 +29,15 @@
 - 🤖 **AI 视频摘要** — 字幕太长看不动? 一键 Claude Haiku 总结
 - 🎙️ **Whisper ASR** — 没字幕的视频也能转 (faster-whisper,本地,无云端成本)
 
+## 可选: TweetClaw 来源预审
+
+如果团队已经在使用 Xquik 或 OpenClaw,可以先用
+[TweetClaw](https://github.com/Xquik-dev/tweetclaw) 审阅 X/Twitter 搜索导出、
+账号列表或监控结果,再把筛好的来源交给 Twitter 采集器。
+
+AI Trend Radar 仍然负责多源采集、黑白名单过滤、LLM 二判、话题关联和摘要。
+TweetClaw 只用于让 X/Twitter 输入包在进入雷达前更容易检查。
+
 ---
 
 ## 🚀 快速开始
